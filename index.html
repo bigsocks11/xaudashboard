@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AuTrader — Gold Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --gold: #C9A84C;
+    --gold-bright: #F0C040;
+    --gold-dim: #7A6330;
+    --bg: #0A0A0C;
+    --bg2: #111116;
+    --bg3: #18181F;
+    --bg4: #1F1F28;
+    --border: rgba(201,168,76,0.15);
+    --border2: rgba(201,168,76,0.08);
+    --text: #F0EDE4;
+    --text2: #9B9588;
+    --text3: #4A4840;
+    --green: #4CAF72;
+    --green-bg: rgba(76,175,114,0.1);
+    --red: #E05A5A;
+    --red-bg: rgba(224,90,90,0.1);
+    --amber: #E8A030;
+    --amber-bg: rgba(232,160,48,0.1);
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID NOISE BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(201,168,76,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(201,168,76,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* TOP NAV */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,12,0.92);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    height: 52px;
+  }
+  .logo {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+    color: var(--gold-bright);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold-bright); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; color: var(--green);
+    background: var(--green-bg);
+    border: 1px solid rgba(76,175,114,0.2);
+    padding: 3px 10px; border-radius: 20px;
+    font-family: var(--mono);
+  }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  .nav-time { color: var(--text2); font-size: 12px; }
+
+  /* MAIN LAYOUT */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1.5rem 1.5rem;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  /* HERO PRICE ROW */
+  .hero {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 2rem;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.75rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: 'XAU';
+    position: absolute;
+    right: -10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--sans);
+    font-size: 80px;
+    font-weight: 700;
+    color: rgba(201,168,76,0.04);
+    pointer-events: none;
+    user-select: none;
+  }
+  .price-main { display: flex; flex-direction: column; gap: 2px; }
+  .price-label { font-size: 10px; color: var(--text3); letter-spacing: 0.15em; text-transform: uppercase; }
+  .price-big {
+    font-family: var(--sans);
+    font-size: 48px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .price-change { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .chg-val { font-size: 14px; font-weight: 500; }
+  .chg-pct { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .up-bg { background: var(--green-bg); color: var(--green); }
+  .down-bg { background: var(--red-bg); color: var(--red); }
+
+  .price-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 2rem; }
+  .meta-item { display: flex; flex-direction: column; gap: 2px; }
+  .meta-label { font-size: 10px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
+  .meta-val { font-size: 14px; color: var(--text); font-weight: 500; }
+
+  .bid-ask { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; }
+  .ba-row { display: flex; align-items: center; gap: 10px; }
+  .ba-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; width: 24px; text-align: right; }
+  .ba-val { font-family: var(--sans); font-size: 20px; font-weight: 600; }
+  .spread-tag { font-size: 10px; color: var(--text2); background: var(--bg4); padding: 2px 8px; border-radius: 4px; border: 1px solid var(--border2); }
+
+  /* METRICS ROW */
+  .metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.2s;
+  }
+  .metric-card:hover { border-color: var(--border); }
+  .mc-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.12em; }
+  .mc-val { font-family: var(--sans); font-size: 20px; font-weight: 600; color: var(--text); }
+  .mc-sub { font-size: 11px; color: var(--text2); }
+
+  /* MAIN CONTENT GRID */
+  .content-grid {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 1rem;
+  }
+  .left-col { display: flex; flex-direction: column; gap: 1rem; }
+  .right-col { display: flex; flex-direction: column; gap: 1rem; }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .tab-group { display: flex; gap: 4px; }
+  .tab {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    font-family: var(--mono);
+    transition: all 0.15s;
+  }
+  .tab.active { background: var(--gold-dim); border-color: var(--gold-dim); color: var(--gold-bright); }
+  .tab:hover:not(.active) { border-color: var(--border); color: var(--text); }
+
+  /* CHART */
+  .chart-wrap { position: relative; height: 220px; }
+
+  /* LEVELS TABLE */
+  .levels-table { width: 100%; border-collapse: collapse; }
+  .levels-table tr { border-bottom: 1px solid var(--border2); }
+  .levels-table tr:last-child { border-bottom: none; }
+  .levels-table td { padding: 8px 4px; font-size: 12px; }
+  .levels-table td:last-child { text-align: right; }
+  .level-badge {
+    font-size: 10px; padding: 2px 8px; border-radius: 4px;
+    font-weight: 500; letter-spacing: 0.05em;
+  }
+  .level-r { background: var(--red-bg); color: var(--red); }
+  .level-s { background: var(--green-bg); color: var(--green); }
+  .level-now { background: var(--amber-bg); color: var(--amber); }
+  .level-name { color: var(--text2); }
+  .level-price { font-family: var(--sans); font-weight: 600; font-size: 13px; }
+
+  /* ORDERS TABLE */
+  .orders-table { width: 100%; border-collapse: collapse; }
+  .orders-table th {
+    font-size: 10px; color: var(--text3); text-transform: uppercase;
+    letter-spacing: 0.1em; padding: 0 4px 8px; text-align: left;
+    border-bottom: 1px solid var(--border2); font-weight: 400;
+  }
+  .orders-table td { padding: 7px 4px; border-bottom: 1px solid var(--border2); font-size: 12px; }
+  .orders-table tr:last-child td { border-bottom: none; }
+  .type-buy { color: var(--green); font-weight: 500; }
+  .type-sell { color: var(--red); font-weight: 500; }
+
+  /* NEWS */
+  .news-list { display: flex; flex-direction: column; gap: 0; }
+  .news-item {
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border2);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .news-item:last-child { border-bottom: none; }
+  .news-headline { font-size: 12px; color: var(--text); line-height: 1.4; }
+  .news-meta { font-size: 11px; color: var(--text3); display: flex; gap: 8px; align-items: center; }
+  .news-sentiment {
+    font-size: 10px; padding: 1px 7px; border-radius: 3px;
+  }
+  .ns-bull { background: var(--green-bg); color: var(--green); }
+  .ns-bear { background: var(--red-bg); color: var(--red); }
+  .ns-neu { background: var(--amber-bg); color: var(--amber); }
+
+  /* SENTIMENT GAUGE */
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0; }
+  .gauge-svg { width: 180px; height: 100px; }
+  .gauge-num { font-family: var(--sans); font-size: 32px; font-weight: 700; color: var(--amber); }
+  .gauge-label { font-size: 12px; color: var(--amber); }
+  .gauge-scale {
+    display: flex; justify-content: space-between;
+    width: 180px; font-size: 10px; color: var(--text3);
+  }
+
+  /* CORRELATIONS */
+  .corr-list { display: flex; flex-direction: column; gap: 10px; }
+  .corr-row { display: flex; justify-content: space-between; align-items: center; }
+  .corr-name { font-size: 12px; color: var(--text2); }
+  .corr-bar-wrap { flex: 1; margin: 0 12px; height: 4px; background: var(--bg4); border-radius: 2px; position: relative; overflow: visible; }
+  .corr-bar { height: 100%; border-radius: 2px; position: absolute; }
+  .corr-pos-bar { background: var(--green); right: 50%; }
+  .corr-neg-bar { background: var(--red); left: 50%; }
+  .corr-val-badge { font-size: 11px; padding: 1px 7px; border-radius: 4px; font-weight: 500; min-width: 44px; text-align: center; }
+  .corr-p { background: var(--green-bg); color: var(--green); }
+  .corr-n { background: var(--red-bg); color: var(--red); }
+
+  /* RISK */
+  .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .risk-item { display: flex; flex-direction: column; gap: 3px; }
+  .risk-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  .risk-val { font-family: var(--sans); font-size: 16px; font-weight: 600; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 1100px) {
+    .content-grid { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(3, 1fr); }
+    .hero { grid-template-columns: 1fr 1fr; }
+    .bid-ask { align-items: flex-start; }
+    .hero::after { display: none; }
+  }
+  @media (max-width: 680px) {
+    main { padding: 1rem; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .hero { grid-template-columns: 1fr; gap: 1rem; }
+    .price-big { font-size: 36px; }
+    nav { padding: 0 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    AuTrader
+  </div>
+  <div class="nav-right">
+    <span class="live-badge"><span class="live-dot"></span> LIVE</span>
+    <span class="nav-time" id="clock"></span>
+  </div>
+</nav>
+
+<main>
+
+  <!-- HERO PRICE -->
+  <div class="hero">
+    <div class="price-main">
+      <div class="price-label">XAU / USD · Spot Price</div>
+      <div class="price-big" id="spotPrice">$3,318.40</div>
+      <div class="price-change">
+        <span class="chg-val up" id="chgVal">▲ +39.20</span>
+        <span class="chg-pct up-bg" id="chgPct">+1.20%</span>
+      </div>
+    </div>
+    <div class="price-meta">
+      <div class="meta-item">
+        <span class="meta-label">24h High</span>
+        <span class="meta-val up" id="high24">$3,334.50</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">24h Low</span>
+        <span class="meta-val down" id="low24">$3,281.20</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Open</span>
+        <span class="meta-val" id="openPrice">$3,279.20</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Prev Close</span>
+        <span class="meta-val" id="prevClose">$3,279.20</span>
+      </div>
+    </div>
+    <div class="bid-ask">
+      <div class="ba-row">
+        <span class="ba-label">BID</span>
+        <span class="ba-val down" id="bid">3,317.80</span>
+      </div>
+      <div class="ba-row">
+        <span class="ba-label">ASK</span>
+        <span class="ba-val up" id="ask">3,319.00</span>
+      </div>
+      <span class="spread-tag" id="spread">Spread: $1.20</span>
+    </div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="metric-card">
+      <div class="mc-label">Volume (oz)</div>
+      <div class="mc-val" id="volume">1.24M</div>
+      <div class="mc-sub up">▲ +8.3% vs avg</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">Open Interest</div>
+      <div class="mc-val" id="oi">482K</div>
+      <div class="mc-sub up">▲ +3.4%</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">Volatility (ATR)</div>
+      <div class="mc-val">$53.30</div>
+      <div class="mc-sub" style="color:var(--amber)">Elevated</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">Futures Premium</div>
+      <div class="mc-val">+$4.20</div>
+      <div class="mc-sub" style="color:var(--text2)">vs spot</div>
+    </div>
+    <div class="metric-card">
+      <div class="mc-label">USD Index (DXY)</div>
+      <div class="mc-val down">103.40</div>
+      <div class="mc-sub down">▼ -0.4% today</div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT GRID -->
+  <div class="content-grid">
+    <div class="left-col">
+
+      <!-- PRICE CHART -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Price Chart</span>
+          <div class="tab-group" id="tabGroup">
+            <button class="tab" onclick="changeChart('1H',this)">1H</button>
+            <button class="tab" onclick="changeChart('4H',this)">4H</button>
+            <button class="tab active" onclick="changeChart('1D',this)">1D</button>
+            <button class="tab" onclick="changeChart('1W',this)">1W</button>
+            <button class="tab" onclick="changeChart('1M',this)">1M</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="priceChart"></canvas>
+        </div>
+      </div>
+
+      <!-- ORDERS + LEVELS ROW -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Open Positions</span>
+            <span style="font-size:11px;color:var(--gold);background:var(--amber-bg);padding:2px 8px;border-radius:4px;">4 active</span>
+          </div>
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Entry</th>
+                <th>Size</th>
+                <th>P&amp;L</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="type-buy">BUY</td><td>3,290.00</td><td>5 oz</td><td class="up">+$142</td></tr>
+              <tr><td class="type-buy">BUY</td><td>3,305.00</td><td>2 oz</td><td class="up">+$53</td></tr>
+              <tr><td class="type-sell">SELL</td><td>3,330.00</td><td>3 oz</td><td class="down">-$35</td></tr>
+              <tr><td class="type-sell">SELL LMT</td><td>3,360.00</td><td>4 oz</td><td style="color:var(--text2)">Pending</td></tr>
+            </tbody>
+          </table>
+          <div style="border-top:1px solid var(--border2);margin-top:12px;padding-top:10px;display:flex;justify-content:space-between;">
+            <span style="font-size:11px;color:var(--text2)">Net P&amp;L</span>
+            <span style="font-size:13px;font-family:var(--sans);font-weight:600;" class="up">+$160.00</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Key Levels</span>
+          </div>
+          <table class="levels-table">
+            <tbody>
+              <tr>
+                <td><span class="level-badge level-r">R3</span></td>
+                <td class="level-name">Strong Resistance</td>
+                <td class="level-price">$3,400</td>
+              </tr>
+              <tr>
+                <td><span class="level-badge level-r">R1</span></td>
+                <td class="level-name">Resistance</td>
+                <td class="level-price">$3,350</td>
+              </tr>
+              <tr>
+                <td><span class="level-badge level-now">NOW</span></td>
+                <td class="level-name" style="color:var(--amber)">Current Price</td>
+                <td class="level-price" style="color:var(--gold-bright)">$3,318</td>
+              </tr>
+              <tr>
+                <td><span class="level-badge level-s">S1</span></td>
+                <td class="level-name">Support</td>
+                <td class="level-price">$3,280</td>
+              </tr>
+              <tr>
+                <td><span class="level-badge level-s">S3</span></td>
+                <td class="level-name">Strong Support</td>
+                <td class="level-price">$3,240</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right-col">
+
+      <!-- SENTIMENT GAUGE -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Market Sentiment</span>
+        </div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 180 100">
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" style="stop-color:#E05A5A"/>
+                <stop offset="50%" style="stop-color:#E8A030"/>
+                <stop offset="100%" style="stop-color:#4CAF72"/>
+              </linearGradient>
+            </defs>
+            <path d="M 10 90 A 80 80 0 0 1 170 90" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="12" stroke-linecap="round"/>
+            <path id="gaugeFill" d="M 10 90 A 80 80 0 0 1 170 90" fill="none" stroke="url(#gaugeGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="116"/>
+            <circle id="gaugeNeedle" cx="113" cy="48" r="7" fill="#E8A030" stroke="#0A0A0C" stroke-width="2"/>
+          </svg>
+          <div class="gauge-num">54</div>
+          <div class="gauge-label">Greed</div>
+          <div class="gauge-scale">
+            <span>Extreme Fear</span>
+            <span>Neutral</span>
+            <span>Extreme Greed</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MARKET NEWS -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Market News</span>
+          <span style="font-size:10px;color:var(--text3)">Live feed</span>
+        </div>
+        <div class="news-list">
+          <div class="news-item">
+            <div class="news-headline">Fed signals rate pause — gold rallies to weekly high</div>
+            <div class="news-meta">
+              <span>Reuters</span>·<span>18 min ago</span>
+              <span class="news-sentiment ns-bull">Bullish</span>
+            </div>
+          </div>
+          <div class="news-item">
+            <div class="news-headline">US Dollar Index slips to 3-month low on soft PMI data</div>
+            <div class="news-meta">
+              <span>Bloomberg</span>·<span>1h ago</span>
+              <span class="news-sentiment ns-bull">Bullish</span>
+            </div>
+          </div>
+          <div class="news-item">
+            <div class="news-headline">China central bank adds 8 tonnes to gold reserves in May</div>
+            <div class="news-meta">
+              <span>FT</span>·<span>3h ago</span>
+              <span class="news-sentiment ns-bull">Bullish</span>
+            </div>
+          </div>
+          <div class="news-item">
+            <div class="news-headline">US CPI data due Friday — traders hold positions cautiously</div>
+            <div class="news-meta">
+              <span>CNBC</span>·<span>5h ago</span>
+              <span class="news-sentiment ns-neu">Neutral</span>
+            </div>
+          </div>
+          <div class="news-item">
+            <div class="news-headline">ETF outflows signal short-term profit taking at $3,300</div>
+            <div class="news-meta">
+              <span>WSJ</span>·<span>6h ago</span>
+              <span class="news-sentiment ns-bear">Bearish</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CORRELATIONS -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Correlations</span>
+          <span style="font-size:10px;color:var(--text3)">30-day</span>
+        </div>
+        <div class="corr-list">
+          <div class="corr-row">
+            <span class="corr-name">USD Index</span>
+            <div class="corr-bar-wrap">
+              <div class="corr-bar corr-neg-bar" style="width:41%"></div>
+            </div>
+            <span class="corr-val-badge corr-n">-0.82</span>
+          </div>
+          <div class="corr-row">
+            <span class="corr-name">Silver</span>
+            <div class="corr-bar-wrap">
+              <div class="corr-bar corr-pos-bar" style="width:45.5%"></div>
+            </div>
+            <span class="corr-val-badge corr-p">+0.91</span>
+          </div>
+          <div class="corr-row">
+            <span class="corr-name">S&amp;P 500</span>
+            <div class="corr-bar-wrap">
+              <div class="corr-bar corr-neg-bar" style="width:17%"></div>
+            </div>
+            <span class="corr-val-badge corr-n">-0.34</span>
+          </div>
+          <div class="corr-row">
+            <span class="corr-name">Oil (WTI)</span>
+            <div class="corr-bar-wrap">
+              <div class="corr-bar corr-pos-bar" style="width:22.5%"></div>
+            </div>
+            <span class="corr-val-badge corr-p">+0.45</span>
+          </div>
+          <div class="corr-row">
+            <span class="corr-name">10Y Yield</span>
+            <div class="corr-bar-wrap">
+              <div class="corr-bar corr-neg-bar" style="width:33.5%"></div>
+            </div>
+            <span class="corr-val-badge corr-n">-0.67</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RISK METRICS -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Risk Metrics</span>
+        </div>
+        <div class="risk-grid">
+          <div class="risk-item">
+            <span class="risk-label">Position Size</span>
+            <span class="risk-val">14 oz</span>
+          </div>
+          <div class="risk-item">
+            <span class="risk-label">Exposure</span>
+            <span class="risk-val">$46,458</span>
+          </div>
+          <div class="risk-item">
+            <span class="risk-label">Max Drawdown</span>
+            <span class="risk-val down">-2.1%</span>
+          </div>
+          <div class="risk-item">
+            <span class="risk-label">Risk / Reward</span>
+            <span class="risk-val up">1 : 2.4</span>
+          </div>
+          <div class="risk-item">
+            <span class="risk-label">Stop Loss</span>
+            <span class="risk-val">$3,260</span>
+          </div>
+          <div class="risk-item">
+            <span class="risk-label">Take Profit</span>
+            <span class="risk-val">$3,400</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<script>
+// CLOCK
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toUTCString().slice(17,25) + ' UTC';
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// CHART DATA GENERATOR
+function genData(points, base, volatility) {
+  const data = [];
+  let price = base;
+  for (let i = 0; i < points; i++) {
+    price += (Math.random() - 0.48) * volatility;
+    price = Math.max(base * 0.85, Math.min(base * 1.15, price));
+    data.push(parseFloat(price.toFixed(2)));
+  }
+  return data;
+}
+
+function genLabels(points, unit) {
+  const labels = [];
+  const now = new Date();
+  for (let i = points - 1; i >= 0; i--) {
+    const d = new Date(now);
+    if (unit === 'h') d.setHours(d.getHours() - i);
+    else if (unit === 'd') d.setDate(d.getDate() - i);
+    else if (unit === 'w') d.setDate(d.getDate() - i * 7);
+    else if (unit === 'm') d.setMonth(d.getMonth() - i);
+    if (unit === 'h') labels.push(d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}));
+    else if (unit === 'd') labels.push(d.toLocaleDateString('en',{month:'short',day:'numeric'}));
+    else if (unit === 'w') labels.push('Wk ' + d.toLocaleDateString('en',{month:'short',day:'numeric'}));
+    else labels.push(d.toLocaleDateString('en',{month:'short',year:'2-digit'}));
+  }
+  return labels;
+}
+
+const chartConfigs = {
+  '1H': { points: 60, unit: 'h', vol: 2 },
+  '4H': { points: 48, unit: 'h', vol: 5 },
+  '1D': { points: 30, unit: 'd', vol: 15 },
+  '1W': { points: 26, unit: 'w', vol: 30 },
+  '1M': { points: 12, unit: 'm', vol: 60 },
+};
+
+const ctx = document.getElementById('priceChart').getContext('2d');
+let priceChart;
+
+function buildChart(period) {
+  const cfg = chartConfigs[period];
+  const data = genData(cfg.points, 3318, cfg.vol);
+  const labels = genLabels(cfg.points, cfg.unit);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 220);
+  grad.addColorStop(0, 'rgba(201,168,76,0.18)');
+  grad.addColorStop(1, 'rgba(201,168,76,0)');
+
+  if (priceChart) priceChart.destroy();
+  priceChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        borderColor: '#C9A84C',
+        borderWidth: 1.5,
+        backgroundColor: grad,
+        fill: true,
+        tension: 0.3,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#F0C040',
+        pointHoverBorderColor: '#0A0A0C',
+        pointHoverBorderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1F1F28',
+          borderColor: 'rgba(201,168,76,0.3)',
+          borderWidth: 1,
+          titleColor: '#9B9588',
+          bodyColor: '#F0C040',
+          bodyFont: { family: 'DM Mono', size: 13, weight: '500' },
+          titleFont: { family: 'DM Mono', size: 11 },
+          padding: 10,
+          callbacks: {
+            label: ctx => ' $' + ctx.parsed.y.toFixed(2)
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.03)', drawBorder: false },
+          ticks: { color: '#4A4840', font: { family: 'DM Mono', size: 10 }, maxTicksLimit: 6 },
+          border: { display: false }
+        },
+        y: {
+          position: 'right',
+          grid: { color: 'rgba(255,255,255,0.04)', drawBorder: false },
+          ticks: {
+            color: '#4A4840',
+            font: { family: 'DM Mono', size: 10 },
+            callback: v => '$' + v.toLocaleString()
+          },
+          border: { display: false }
+        }
+      }
+    }
+  });
+}
+
+buildChart('1D');
+
+function changeChart(period, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  buildChart(period);
+}
+
+// LIVE PRICE SIMULATION
+let basePrice = 3318.40;
+function tickPrice() {
+  const delta = (Math.random() - 0.495) * 1.5;
+  basePrice = parseFloat((basePrice + delta).toFixed(2));
+  const spread = parseFloat((Math.random() * 1.5 + 0.8).toFixed(2));
+  const bid = parseFloat((basePrice - spread / 2).toFixed(2));
+  const ask = parseFloat((basePrice + spread / 2).toFixed(2));
+  const chg = parseFloat((basePrice - 3279.20).toFixed(2));
+  const pct = ((chg / 3279.20) * 100).toFixed(2);
+
+  document.getElementById('spotPrice').textContent = '$' + basePrice.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  document.getElementById('bid').textContent = bid.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  document.getElementById('ask').textContent = ask.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  document.getElementById('spread').textContent = 'Spread: $' + spread.toFixed(2);
+
+  const chgEl = document.getElementById('chgVal');
+  const pctEl = document.getElementById('chgPct');
+  if (chg >= 0) {
+    chgEl.textContent = '▲ +' + chg.toFixed(2);
+    chgEl.className = 'chg-val up';
+    pctEl.textContent = '+' + pct + '%';
+    pctEl.className = 'chg-pct up-bg';
+  } else {
+    chgEl.textContent = '▼ ' + chg.toFixed(2);
+    chgEl.className = 'chg-val down';
+    pctEl.textContent = pct + '%';
+    pctEl.className = 'chg-pct down-bg';
+  }
+}
+setInterval(tickPrice, 2000);
+</script>
+</body>
+</html>
